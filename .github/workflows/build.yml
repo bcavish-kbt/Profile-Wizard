@@ -1,0 +1,39 @@
+name: Build app-only candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Core checks on synthetic files
+        run: ./tests/run.ps1
+      - name: UI checks without real profile changes
+        run: ./tests/ui-smoke.ps1
+      - name: Build unsigned app-only candidate
+        run: ./build.ps1 -OutputDirectory 'dist/app-only' -NoImage -AppOnly
+      - name: Verify artifact metadata and isolation
+        run: ./tests/app-only-release.ps1 -Directory 'dist/app-only'
+      - name: Collect only the public app files
+        run: |
+          New-Item -ItemType Directory -Path 'dist/candidate' -Force | Out-Null
+          Copy-Item 'dist/app-only/ProfileWizard.exe','dist/app-only/ProfileWizard.exe.config','LICENSE','README.md','PRIVACY.md','CODE-SIGNING.md','THIRD-PARTY.md' -Destination 'dist/candidate'
+          Get-FileHash 'dist/candidate/ProfileWizard.exe' -Algorithm SHA256 | Format-List | Out-File 'dist/candidate/SHA256.txt'
+      - name: Upload unsigned candidate for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Profile-Wizard-unsigned-app-only
+          path: dist/candidate/
+          if-no-files-found: error
+          retention-days: 14
