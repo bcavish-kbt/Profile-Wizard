@@ -1,0 +1,10 @@
+dist/
+tests/bin/
+/Test Backup/
+/tools/guportable/
+/tools/wiztree/
+/tools/wiztree_*.zip
+*.partial
+*.pfx
+*.p12
+*.key
