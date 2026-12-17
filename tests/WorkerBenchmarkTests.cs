@@ -1,0 +1,17 @@
+using System;using System.IO;using System.Linq;using System.Diagnostics;using System.Collections.Generic;using ProfileWizard;
+static class WorkerBenchmarkTests {
+ static void Check(bool value,string label){if(!value)throw new Exception(label);Console.WriteLine("PASS "+label);}
+ static void Main(){
+  string root=Path.GetFullPath(Path.Combine("artifacts","worker-benchmark-"+Guid.NewGuid().ToString("N"))),source=Path.Combine(root,"source");Directory.CreateDirectory(source);var entries=new List<Entry>();var random=new Random(442);
+  for(int i=0;i<260;i++){byte[] bytes=new byte[i<256?16384:4*1048576];random.NextBytes(bytes);string name="folder"+(i%16)+"\\file"+i+".bin",path=Migration.Inside(source,name);Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllBytes(path,bytes);entries.Add(new Entry {Path=name,Length=bytes.Length,StoredLength=bytes.Length,Sha256=Migration.Hash(path),ModifiedUtcTicks=DateTime.UtcNow.Ticks});}
+  var rows=new List<string>{"Round,Workers,Seconds,Files,Bytes"};
+  for(int round=0;round<2;round++)foreach(int workers in round==0?new[]{8,16,32,64}:new[]{64,32,16,8}){WorkerPolicy.Count=workers;var tracker=new ProgressTracker();tracker.Stage("Restoring benchmark",entries.Sum(e=>ProgressTracker.Weight(e.Length))*5,5);string target=Path.Combine(root,"target-"+round+"-"+workers);var clock=Stopwatch.StartNew();Migration.RestoreFilesConcurrent(source,target,Path.Combine(root,"unused-rollback"),entries,"Replace",delegate{},tracker);clock.Stop();Check(entries.All(e=>Migration.Hash(Migration.Inside(target,e.Path))==e.Sha256),"all hashes match at "+workers+" workers");Check(tracker.Snapshot().Completed==tracker.Snapshot().Total,"progress completes at "+workers+" workers");string row=round+","+workers+","+clock.Elapsed.TotalSeconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+","+entries.Count+","+entries.Sum(e=>e.Length);rows.Add(row);Console.WriteLine("RESTORE-WORKER-BENCH "+row);}
+  WorkerPolicy.Count=16;
+  for(int round=0;round<2;round++)foreach(bool promotion in round==0?new[]{false,true}:new[]{true,false}){
+   string stage=Path.Combine(root,"staged-"+round+"-"+promotion),target=Path.Combine(root,"promoted-"+round+"-"+promotion);foreach(var entry in entries){string path=Migration.Inside(stage,entry.Path);Directory.CreateDirectory(Path.GetDirectoryName(path));File.Copy(Migration.Inside(source,entry.Path),path);}
+   var tracker=new ProgressTracker();tracker.Stage("Restoring",entries.Sum(e=>ProgressTracker.Weight(e.Length))*5,5);var timer=Stopwatch.StartNew();Migration.RestoreFilesConcurrent(stage,target,Path.Combine(root,"unused-promotion-rollback"),entries,"Replace",delegate{},tracker,concurrency:16,consumeVerifiedStaging:promotion);timer.Stop();
+   Check(entries.All(e=>Migration.Hash(Migration.Inside(target,e.Path))==e.Sha256),"promotion/copy benchmark preserves all hashes");Check(promotion?Directory.GetFiles(stage,"*",SearchOption.AllDirectories).Length==0:Directory.GetFiles(stage,"*",SearchOption.AllDirectories).Length==entries.Count,"only disposable staging is consumed by promotion");Console.WriteLine("PROMOTION-BENCH "+round+","+(promotion?"promote":"copy")+","+timer.Elapsed.TotalSeconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+  }
+  WorkerPolicy.Count=16;File.WriteAllLines(Path.Combine(root,"results.csv"),rows);Console.WriteLine("Local warm-storage mixed-file benchmark; timings do not predict USB/laptop speed. Artifacts: "+root);
+ }
+}

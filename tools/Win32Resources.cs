@@ -37,9 +37,9 @@ public static class WizardWin32Resources
             fixedInfo = s.ToArray();
         }
         var strings = Node("040904b0", 1, null, 0,
-            Text("CompanyName", "The Killer Bee's"), Text("FileDescription", "Profile Wizard"), Text("ProductName", "Profile Wizard"),
+            Text("CompanyName", "Killer Bee Technology"), Text("FileDescription", "Profile Wizard"), Text("ProductName", "Profile Wizard"),
             Text("FileVersion", versionText), Text("ProductVersion", versionText), Text("OriginalFilename", "ProfileWizard.exe"), Text("InternalName", "ProfileWizard"),
-            Text("LegalCopyright", "Copyright © 2026 The Killer Bee's"), Text("Comments", "Author: Brennen Cavish"), Text("Author", "Brennen Cavish"));
+            Text("LegalCopyright", "Copyright © 2026 Killer Bee Technology"), Text("Comments", "Author: Brennen Cavish"), Text("Author", "Brennen Cavish"));
         var translation = Node("Translation", 0, new byte[] { 9, 4, 0xb0, 4 }, 4);
         var version = Node("VS_VERSION_INFO", 0, fixedInfo, 52, Node("StringFileInfo", 1, null, 0, strings), Node("VarFileInfo", 1, null, 0, translation));
         using (var w = new BinaryWriter(File.Create(output)))

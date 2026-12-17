@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 
-namespace ProfileBridge
+namespace ProfileWizard
 {
     sealed class ThemeSettings : Form
     {
@@ -13,7 +13,8 @@ namespace ProfileBridge
         public Color TextColor { get; private set; }
         public ThemeSettings()
         {
-            Text = "Theme settings"; Size = new Size(480, 340); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent; Font = new Font("Segoe UI", 11);
+            SuspendLayout();
+            Text = "Theme settings"; Size = new Size(480, 340); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent; Font = new Font(UiTypography.Family, 11);
             var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 2, RowCount = 5 };
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55)); panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             panel.Controls.Add(new Label { Text = "Enter a color as #RRGGBB", AutoSize = true }, 0, 0); panel.SetColumnSpan(panel.GetControlFromPosition(0, 0), 2);
@@ -37,7 +38,7 @@ namespace ProfileBridge
             panel.RowStyles.Clear(); panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             for (int i = 0; i < 3; i++) panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
-            actions.Controls.Add(save); actions.Controls.Add(cancel); panel.Controls.Add(actions, 0, 4); panel.SetColumnSpan(actions, 2); Controls.Add(panel); AcceptButton = save; CancelButton = cancel; DarkTheme.Apply(this);
+            actions.Controls.Add(save); actions.Controls.Add(cancel); panel.Controls.Add(actions, 0, 4); panel.SetColumnSpan(actions, 2); Controls.Add(panel); AcceptButton = save; CancelButton = cancel; DarkTheme.Apply(this);foreach(var input in colors){input.BorderStyle=BorderStyle.FixedSingle;input.BackColor=Color.FromArgb(42,48,58);input.ForeColor=Color.White;}ResumeLayout(true);UiTypography.SizeDialog(this,520,360,480,330);
         }
         static string Hex(Color color) { return "#" + (color.ToArgb() & 0xFFFFFF).ToString("X6"); }
         void Save()

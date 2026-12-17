@@ -3,10 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
-namespace ProfileBridge
+namespace ProfileWizard
 {
     sealed class ProfilePicker : ListBox
     {
+        protected override void ScaleControl(System.Drawing.SizeF factor, BoundsSpecified specified) { int height=ItemHeight; base.ScaleControl(factor,specified); ItemHeight=Math.Max(1,(int)Math.Round(height*factor.Height)); }
         readonly HashSet<object> checks = new HashSet<object>();
         public event ItemCheckEventHandler ItemCheck;
         public event EventHandler ChecksChanged;

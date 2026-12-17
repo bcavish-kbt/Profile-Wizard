@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ProfileBridge;
+using ProfileWizard;
 
 static class CoreTests
 {
@@ -40,13 +40,14 @@ static class CoreTests
         var read = Migration.Read(packageRoot);
         Migration.Verify(packageRoot, read, Quiet); Assert(read.Profiles.Count == 1, "manifest roundtrip and package verification");
         File.WriteAllText(Path.Combine(stored, entry.Path), "tampered");
-        Reject(delegate { Migration.Verify(packageRoot, read, Quiet); }, "damaged package rejected before restore");
+        Reject(delegate { Migration.Verify(packageRoot, read, Quiet); }, "damaged package rejected before restore");bool preparedDestinations=false;Reject(delegate{Migration.Restore(packageRoot,new Dictionary<string,string>(),Quiet,null,null,delegate(Package verified){preparedDestinations=true;});},"damaged package blocks destination preparation");Assert(!preparedDestinations,"accounts and profiles cannot be prepared before backup integrity verification");
         Migration.CopyVerified(Path.Combine(source, "document.txt"), Path.Combine(stored, entry.Path), entry.Path);
         File.WriteAllText(Path.Combine(target, entry.Path), "new destination");
-        Migration.RestoreFiles(stored, target, rollback, read.Profiles[0].Files, "Merge", Quiet);
+        var restoredScope=new List<string>();
+        Migration.RestoreFiles(stored, target, rollback, read.Profiles[0].Files, "Merge", Quiet,null,restoredScope.Add); Assert(restoredScope.Count==0,"permission scope excludes kept destination versions");
         Assert(File.ReadAllText(Path.Combine(target, entry.Path)) == "new destination", "merge keeps newer destination file");
         File.SetLastWriteTimeUtc(Path.Combine(target, entry.Path), DateTime.UtcNow.AddHours(-1));
-        Migration.RestoreFiles(stored, target, rollback, read.Profiles[0].Files, "Merge", Quiet);
+        Migration.RestoreFiles(stored, target, rollback, read.Profiles[0].Files, "Merge", Quiet,null,restoredScope.Add); Assert(restoredScope.SequenceEqual(new[]{entry.Path}),"permission scope includes only successfully restored files");
         Assert(File.ReadAllText(Path.Combine(target, entry.Path)) == "old source version", "merge restores newer source file");
         Assert(File.ReadAllText(Path.Combine(rollback, entry.Path)) == "new destination", "merge preserves overwritten file in rollback");
         File.WriteAllText(Path.Combine(source, "NTUSER.DAT"), "source hive");
@@ -276,6 +277,6 @@ static class CoreTests
         Assert(!Migration.ExcludedProfile(new Profile { Account = "OTHER\\support12" }, "EXAMPLE\\support??"), "qualified exclusion does not accidentally match another domain");
         Assert(Migration.ExcludedProfile(new Profile { Account = "S-1-5-21-123", Path = "C:\\Users\\admin.old" }, "admin*"), "folder name exclusion protects unresolved accounts");
         Assert(!Migration.ExcludedProfile(new Profile { Account = "EXAMPLE\\student12", Path = "C:\\Users\\student12" }, "tech*;admin*"), "ordinary student remains eligible under preset rules");
-        Console.WriteLine(count + " checks passed. Test artifacts: " + root);
+        StreamingTests.Run(root);GuidedTests.Run(root);NextVersionTests.Run(root,zipOutput);ReliabilityTests.Run(root,zipOutput);PrinterPresetTests.Run(root);InfPrinterTests.Run(root); Console.WriteLine(count + " existing checks passed. Test artifacts: " + root);
     }
 }

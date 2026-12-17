@@ -3,8 +3,14 @@ tests/bin/
 /Test Backup/
 /tools/guportable/
 /tools/wiztree/
+/tools/printer-library/
+/printer-library/
 /tools/wiztree_*.zip
 *.partial
 *.pfx
 *.p12
 *.key
+
+/artifacts/
+/repositories/
+/tools/printer-library-history/

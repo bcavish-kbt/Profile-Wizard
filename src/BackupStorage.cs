@@ -3,11 +3,12 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 
-namespace ProfileBridge
+namespace ProfileWizard
 {
     // Each payload is compressed independently, preserving live delivery, resumability, and bounded restore space.
     public static class BackupStorage
     {
+        public static CompressionLevel Compression = CompressionLevel.Optimal;
         public static string StoredPath(string original, Entry entry) { return original + (entry.Compressed ? ".gz" : ""); }
         public static Entry Transport(Entry entry, string original)
         {
@@ -32,7 +33,7 @@ namespace ProfileBridge
                     using (var hash = SHA256.Create())
                     using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
-                        using (var gzip = new GZipStream(output, CompressionLevel.Optimal, true))
+                        using (var gzip = new GZipStream(output, Compression, true))
                         {
                             byte[] buffer = Buffer(length); int read; long count = 0;
                             while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
@@ -58,9 +59,18 @@ namespace ProfileBridge
             }
             finally { RemoveTemporary(temporary); }
         }
-        static void Publish(string temporary, string destination)
+        internal static void Publish(string temporary, string destination,string recovery=null)
         {
-            if (File.Exists(destination)) File.Replace(temporary, destination, null); else File.Move(temporary, destination);
+            if(recovery!=null){
+                temporary=Migration.Fs(temporary);destination=Migration.Fs(destination);recovery=Migration.Fs(recovery);
+                if(!String.Equals(Migration.VolumeRoot(destination),Migration.VolumeRoot(recovery),StringComparison.OrdinalIgnoreCase))throw new IOException("Recovery and destination must be on the same volume for replacement.");
+                Migration.EnsureNoLinks(recovery,recovery);Directory.CreateDirectory(Path.GetDirectoryName(recovery));
+                if(File.Exists(recovery)||Directory.Exists(recovery))throw new IOException("Recovery destination already exists; original recovery data was retained.");
+                // The verified new file is published and the previous destination retained
+                // by Windows replacement, without copying the previous payload first.
+                File.Replace(temporary,destination,recovery);
+            }
+            else if (File.Exists(destination)) File.Replace(temporary, destination, null); else File.Move(temporary, destination);
         }
         static void RemoveTemporary(string path)
         {
@@ -102,9 +112,9 @@ namespace ProfileBridge
             }
             catch (InvalidDataException ex) { throw new IOException("Damaged compressed payload: " + entry.Path, ex); }
         }
-        public static Entry Restore(string source, string destination, Entry entry, Action<long> advanced)
+        public static Entry Restore(string source, string destination, Entry entry, Action<long> advanced,string recovery=null)
         {
-            if (!entry.Compressed) return Migration.CopyVerified(source, destination, entry.Path, advanced);
+            if (!entry.Compressed){var copied=Migration.CopyVerified(source,destination,entry.Path,advanced,entry,recovery);File.SetLastWriteTimeUtc(Migration.Fs(destination),new DateTime(entry.ModifiedUtcTicks,DateTimeKind.Utc));return copied;}
             source = Migration.Fs(source); destination = Migration.Fs(destination);
             Migration.EnsureNoLinks(source, source); Migration.EnsureNoLinks(destination, destination);
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
@@ -121,7 +131,7 @@ namespace ProfileBridge
                         output.Flush(true);
                     }
                     if (Migration.Hash(temporary, advanced) != entry.Sha256) throw new IOException("Restored file verification failed: " + entry.Path);
-                    Publish(temporary, destination); File.SetLastWriteTimeUtc(destination, new DateTime(entry.ModifiedUtcTicks, DateTimeKind.Utc));
+                    Publish(temporary, destination,recovery); File.SetLastWriteTimeUtc(destination, new DateTime(entry.ModifiedUtcTicks, DateTimeKind.Utc));
                 }
                 return entry;
             }

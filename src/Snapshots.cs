@@ -6,7 +6,7 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace ProfileBridge
+namespace ProfileWizard
 {
     public sealed class SnapshotInfo
     {
